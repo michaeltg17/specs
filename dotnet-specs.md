@@ -68,6 +68,7 @@ while a CI runner's ConPTY delivers it — so a skip of that kind names the **ho
 
 ```
 repo/
+  .gitattributes                 # line endings decided by the repo, not by the clone (git-specs.md §1)
   Directory.Build.props          # shared compiler + analyzer settings, both projects
   Directory.Packages.props       # every package version, once
   global.json                    # SDK version pinned (rollForward: disable)
