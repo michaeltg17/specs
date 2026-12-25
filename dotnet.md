@@ -1,11 +1,8 @@
-# .NET project specs
+# .NET
 
-Rules that hold for the .NET repositories here, app or library. Each rule states the cost it accepts, because
-a rule with no cost is a preference and gets re-litigated per project.
-
-Provenance: the testing and visibility rules were decided on 2026-12-25 for `keepassxc-mcp` (issue #60) and are
-recorded there as its SPEC.md invariant **INV-K**. The measurements below were taken in that repo and in a
-scratch project carrying the same analyzer properties.
+Scope: .NET repositories I own; forks and upstream copies are out of scope (see [base.md](base.md)). App or
+library — each rule states the cost it accepts, because a rule with no cost is a preference and gets
+re-litigated per project.
 
 ## 1. The API is the process boundary
 
@@ -21,11 +18,12 @@ A type on none of those three is an implementation detail and is `internal`. A p
 hole in this rule, not a style preference.
 
 Library exception, stated so it is not guessed: for a NuGet library the public types **are** the contract, so
-they stay public — this rule asks which surface is the contract, not that everything be hidden. Measured fact
-that makes the two cases differ: **CA1515** ("types can be made internal") fires only in an application
-assembly; a `Library` project reports nothing.
+they stay public — this rule asks which surface is the contract, not that everything be hidden. That distinction
+is not only a convention: **CA1515** ("types can be made internal") fires only in an application assembly, and a
+`Library` project reports nothing for it.
 
-Measured, and worth knowing before arguing about it: making a type `internal` also silences **CA1062** ("in
+A fact worth knowing before arguing about the visibility change, reproducible in a scratch project with
+`AnalysisMode=AllEnabledByDefault` and `Nullable=enable`: making a type `internal` also silences **CA1062** ("in
 externally visible method … validate parameter"), and `[assembly: InternalsVisibleTo("…")]` **does not bring
 either rule back** — the analyzer still treats the type as not externally visible. So one visibility change
 removes both finding families, and the argument for untestable null-guards on internal types disappears rather
@@ -43,8 +41,12 @@ test: the assertion belongs on a surface a caller can reach, so move the test th
 is not a promise the program makes, so the test is deleted. If a type cannot be made internal because a test
 needs it public, the test is wrong.
 
-The API is read from the outside instead: tool call / HTTP call / verb as argv, then the child's exit code, its
-stdout, and the real files it left behind.
+Read the rule from the **boundary**, not from the size of the test. If the parser is public — it is the
+library's API — then feeding it real input and asserting what it returns *is* the end-to-end flow: that is
+exactly how a third party crosses the boundary, and it involves no mock of anything. What the rule excludes is
+substituting your own collaborator: a fake store standing in for the store your code reads. For an executable,
+the same small test on a parser that happens to be internal runs through the verb or tool that calls it, because
+that is where the input actually arrives.
 
 What this costs, accepted on purpose:
 
@@ -64,11 +66,57 @@ answers by typing is only testable through a real pseudo-terminal that launches 
 Windows *desktop* host, writing 0x03 into a ConPTY may reach the child as neither a key nor a console signal
 while a CI runner's ConPTY delivers it — so a skip of that kind names the **host**, never the platform.
 
-## 3. Layout: `src/` and `tests/`
+## 3. Narrating a test body: `//Given` → `//When` → one `//Then:` per checked claim
+
+Every test body is narrated in one dialect, so a failing test can be scanned rather than read. `//Given` sets up
+the state, `//When` performs the one action, and each independently checked claim starts its own labelled
+`//Then:` group:
+
+```csharp
+[Fact]
+public async Task DeleteWithoutPermission_RefusesAndNamesTheMissingPermission()
+{
+    //Given a running server, one item that exists, and a caller that may read but not delete
+    using var api = await TestServer.CreateAsync(itemPath: "/reports/q4", role: "reader");
+
+    //When that caller asks for the delete
+    var response = await api.DeleteAsync("/reports/q4");
+
+    //Then: the refusal names the permission that is missing, not a missing item
+    response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    (await response.Content.ReadAsStringAsync()).Should().Contain("'delete' required");
+
+    //Then: and the item is still there, so a refusal changed nothing
+    (await api.GetAsync("/reports/q4")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+    //Then: the attempt is still logged, because a refusal is an event the owner can audit
+    (await api.LogLinesAsync()).Should().Contain(line => line.Contains("denied"));
+}
+```
+
+The rules that make the dialect worth having:
+
+- **One `//When`.** The action under test is one action; a test that performs two is two tests.
+- **A block that checks three things is three `//Then:` groups.** The label is what a reader scanning a failure
+  is looking for, and it is what makes a twenty-assertion test reviewable at all.
+- **A marker's line never carries two phases.** Text may follow a marker on the same line, and it should say
+  *why* the fact is worth holding and not only what it checks — but the next phase starts on a new marker.
+- **`// and:` and `// but` are prose continuations inside a group**, never phase markers: a new claim gets a new
+  `//Then:`.
+- **Spacing follows the code.** One blank line separates a group from what comes before it; the marker itself sits
+  directly on the line it describes.
+- **No phase to name, no marker.** A probe or a guard gets nothing rather than a decorative `//When` that repeats
+  the method name.
+
+Why the rule is written out here instead of pointed at an example file: a convention nobody can point at gets
+re-invented per file — the first attempt at this one copied a reference it misread, and the very next commit
+invented a second dialect. The example above is the reference.
+
+## 4. Layout: `src/` and `tests/`
 
 ```
 repo/
-  .gitattributes                 # line endings decided by the repo, not by the clone (git-specs.md §1)
+  .gitattributes                 # line endings decided by the repo, not by the clone (git.md §1)
   Directory.Build.props          # shared compiler + analyzer settings, both projects
   Directory.Packages.props       # every package version, once
   global.json                    # SDK version pinned (rollForward: disable)
@@ -82,7 +130,7 @@ repo/
 it just may not reach past its public surface. Anything a test needs that production code does not need (a CLI
 invoker, a path resolver, a pseudo-terminal harness, a fixture builder) lives in `tests/`, not in `src/`.
 
-## 4. `Directory.Build.props` — required
+## 5. `Directory.Build.props` — required
 
 The compiler and analyzer stance for the whole tree, in one file, so no csproj carries its own version of it:
 
@@ -106,12 +154,12 @@ Two rules about it:
   silences both sets at once and hides the difference. Every exemption carries a one-line reason a reader can
   check.
 - **`TreatWarningsAsErrors` is turned on only once the tree is clean, and "clean" is verified with a forced
-  rebuild.** Measured: `dotnet build -c Release` on an up-to-date tree reports `0 Warning(s)` while
-  `dotnet build -c Release -t:Rebuild` on the same tree reports the real count. Analyzers speak when a project
-  compiles; CI compiles from scratch. Any claim that a tree is warning-free, and any verification step that says
-  `dotnet build`, must say `-t:Rebuild` (or `dotnet clean` first).
+  rebuild.** An up-to-date tree built with `dotnet build -c Release` reports `0 Warning(s)` while
+  `dotnet build -c Release -t:Rebuild` on that same tree reports the real count: analyzers speak when a project
+  compiles, and CI compiles from scratch. Any claim that a tree is warning-free, and any verification step that
+  says `dotnet build`, must say `-t:Rebuild` (or `dotnet clean` first).
 
-## 5. `Directory.Packages.props` — required (central package management)
+## 6. `Directory.Packages.props` — required (central package management)
 
 Package versions live here and nowhere else; a csproj never carries a `Version=` attribute:
 
@@ -125,7 +173,6 @@ Package versions live here and nowhere else; a csproj never carries a `Version=`
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
     <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
-    <PackageVersion Include="ModelContextProtocol" Version="2.4.0" />
     <!-- an analyzer is a build-time dependency: the version lives here, PrivateAssets stays in the csproj -->
     <PackageVersion Include="Meziantou.Analyzer" Version="3.0.353" />
   </ItemGroup>
