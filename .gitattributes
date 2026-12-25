@@ -1,33 +1,5 @@
-# Line endings are decided by this file, not by each clone's core.autocrlf.
-# Git stores LF inside the object either way; what a per-machine setting changes is the file on disk, so
-# without this file the checkout differs per machine and the next commit carries a whitespace-only diff.
-# This warning is the symptom of not having it: "LF will be replaced by CRLF the next time Git touches it".
+# Line endings are decided by this file, not by each clone's core.autocrlf: without it, two clones of one
+# commit get different working trees, and the next commit carries a whitespace-only diff.
+# That is the whole file. A line is added below only when a format in *this* repository needs it, with the
+# hazard named in the comment above it — see git.md §1.
 * text=auto eol=lf
-
-# Formats that require CRLF, pinned only where a tool has a known fixed habit: Visual Studio rewrites
-# .sln with CRLF, and cmd/batch is read by a shell that wants CRLF. Everything else stays LF, because
-# SDK-style project files are rewritten by whichever CLI ran last, on whichever OS it ran on.
-*.sln text eol=crlf
-*.cmd text eol=crlf
-*.bat text eol=crlf
-
-# Shell scripts run on a machine that treats a CR as part of the command.
-*.sh text eol=lf
-
-# No conversion, no diff, no merge attempt.
-*.png binary
-*.jpg binary
-*.jpeg binary
-*.gif binary
-*.ico binary
-*.pdf binary
-*.snk binary
-*.dll binary
-*.exe binary
-*.pdb binary
-*.zip binary
-*.nupkg binary
-
-# Built-in userdiff drivers: hunk headers name the class or function, so a C# diff reads as code.
-*.cs text diff=csharp
-*.sh text diff=shell
