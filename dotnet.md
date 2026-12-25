@@ -1,6 +1,6 @@
 # .NET
 
-Scope: .NET repositories I own; forks and upstream copies are out of scope (see [base.md](base.md)). App or
+Scope: .NET repositories I own; forks and upstream copies are out of scope (see [core.md](core.md)). App or
 library — each rule states the cost it accepts, because a rule with no cost is a preference and gets
 re-litigated per project.
 

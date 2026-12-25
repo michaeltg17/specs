@@ -1,7 +1,7 @@
 # GitHub
 
 Scope: the `.github/**` of a repository — the workflow files themselves (how these specs are adopted:
-[base.md](base.md)). A CI gate proves the product; nothing in that gate proves the YAML the product runs on, so
+[core.md](core.md)). A CI gate proves the product; nothing in that gate proves the YAML the product runs on, so
 that is a separate audit with its own rules.
 
 ## 1. Audit `.github/**` with zizmor, reported as code scanning

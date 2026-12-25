@@ -1,7 +1,7 @@
 # Git
 
 Scope: repository-level git configuration — the files that make a clone's result independent of the machine that
-made it (how these specs are adopted: [base.md](base.md)). The required file is
+made it (how these specs are adopted: [core.md](core.md)). The required file is
 [`.gitattributes`](.gitattributes); the copy in this repository is the minimal one, because this repository holds
 markdown and nothing else.
 

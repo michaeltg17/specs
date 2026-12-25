@@ -1,4 +1,4 @@
-# Base
+# Core
 
 What this repository is: opinionated defaults for the repositories I own. Not a gate and not a standard to
 satisfy — a starting position, so each project does not have to re-decide the same things, and so the reasoning
